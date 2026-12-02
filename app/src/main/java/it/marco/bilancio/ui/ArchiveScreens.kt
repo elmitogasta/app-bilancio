@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.marco.bilancio.logic.Fmt
@@ -37,7 +38,7 @@ fun ArchiveScreen(model: AppModel, onBack: () -> Unit, onOpen: (budgetId: Long) 
     val spentById = remember(v) { budgets.associate { it.id to model.db.sumBetween(it.start, it.end) } }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = { AppBar("Archivio", onBack = onBack) }
     ) { pad ->
         LazyColumn(
@@ -53,7 +54,8 @@ fun ArchiveScreen(model: AppModel, onBack: () -> Unit, onOpen: (budgetId: Long) 
                 val residual = b.amountCents - spent
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { onOpen(b.id) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = glassColors(),
+                    border = GlassBorder
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,7 +95,7 @@ fun ArchiveDetailScreen(
     val spent = expenses.sumOf { it.amountCents }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = { AppBar(budget?.let { "${Fmt.shortDate(it.start)} – ${Fmt.date(it.end)}" } ?: "Periodo", onBack = onBack) }
     ) { pad ->
         if (budget == null) {
@@ -108,7 +110,8 @@ fun ArchiveDetailScreen(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = glassColors(),
+                    border = GlassBorder
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         InfoRow("Budget", Fmt.money(budget.amountCents))
@@ -136,23 +139,7 @@ fun ArchiveDetailScreen(
                 Text("Spese per categoria", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
             }
             items(categories, key = { it.id }) { c ->
-                val t = totals[c.id] ?: 0L
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { onCategory(c.id, budget.id) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(c.name, modifier = Modifier.weight(1f))
-                        Text(
-                            Fmt.money(t),
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (t > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                CategoryRow(c, totals[c.id] ?: 0L) { onCategory(c.id, budget.id) }
             }
         }
     }

@@ -1,6 +1,14 @@
 package it.marco.bilancio.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import it.marco.bilancio.data.Category
 
@@ -45,11 +54,11 @@ fun CategoriesScreen(model: AppModel, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = { AppBar("Categorie", onBack = onBack) },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { editing = Category(0L, "", false, 0) },
+                onClick = { editing = Category(0L, "", false, 0, "generic") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) { Icon(Icons.Filled.Add, contentDescription = "Nuova categoria") }
@@ -71,12 +80,15 @@ fun CategoriesScreen(model: AppModel, onBack: () -> Unit) {
             items(categories, key = { it.id }) { c ->
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { editing = c },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = glassColors(),
+                    border = GlassBorder
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        CategoryIcon(CategoryStyles.of(c.icon))
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(c.name, style = MaterialTheme.typography.bodyLarge)
                             Text(
@@ -105,8 +117,8 @@ fun CategoriesScreen(model: AppModel, onBack: () -> Unit) {
         CategoryDialog(
             initial = c,
             onDismiss = { editing = null },
-            onSave = { name, fixed ->
-                if (c.id == 0L) model.db.addCategory(name, fixed) else model.db.updateCategory(c.id, name, fixed)
+            onSave = { name, fixed, icon ->
+                if (c.id == 0L) model.db.addCategory(name, fixed, icon) else model.db.updateCategory(c.id, name, fixed, icon)
                 model.changed()
                 editing = null
             }
@@ -139,14 +151,15 @@ fun CategoriesScreen(model: AppModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun CategoryDialog(initial: Category, onDismiss: () -> Unit, onSave: (String, Boolean) -> Unit) {
+private fun CategoryDialog(initial: Category, onDismiss: () -> Unit, onSave: (String, Boolean, String) -> Unit) {
     var name by remember { mutableStateOf(initial.name) }
     var fixed by remember { mutableStateOf(initial.fixed) }
+    var icon by remember { mutableStateOf(CategoryStyles.of(initial.icon).key) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial.id == 0L) "Nuova categoria" else "Modifica categoria") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -161,10 +174,39 @@ private fun CategoryDialog(initial: Category, onDismiss: () -> Unit, onSave: (St
                     Checkbox(checked = fixed, onCheckedChange = { fixed = it })
                     Text("Spesa fissa (esclusa dal neon)")
                 }
+                Text(
+                    "Icona",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
+                )
+                CategoryStyles.ALL.chunked(6).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        row.forEach { st ->
+                            val selected = st.key == icon
+                            CategoryIcon(
+                                st,
+                                size = 36.dp,
+                                modifier = Modifier
+                                    .border(
+                                        width = if (selected) 2.dp else 0.dp,
+                                        color = if (selected) st.color else Color.Transparent,
+                                        shape = CircleShape
+                                    )
+                                    .clip(CircleShape)
+                                    .clickable { icon = st.key }
+                            )
+                        }
+                        repeat(6 - row.size) { Spacer(Modifier.size(36.dp)) }
+                    }
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name.trim(), fixed) }, enabled = name.isNotBlank()) { Text("Salva") }
+            TextButton(onClick = { onSave(name.trim(), fixed, icon) }, enabled = name.isNotBlank()) { Text("Salva") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } }
     )

@@ -15,9 +15,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +38,7 @@ import it.marco.bilancio.export.PdfExporter
 import it.marco.bilancio.export.XlsxExporter
 import it.marco.bilancio.logic.Prefill
 import it.marco.bilancio.logic.VoiceParser
+import it.marco.bilancio.ui.AppBackground
 import it.marco.bilancio.ui.AppModel
 import it.marco.bilancio.ui.ArchiveDetailScreen
 import it.marco.bilancio.ui.ArchiveScreen
@@ -121,8 +132,21 @@ fun App(model: AppModel) {
 
     BackHandler(enabled = stack.size > 1) { pop() }
 
-    val screen = stack.last()
-    key(stack.size, screen) {
+    val current = stack.size to stack.last()
+    Box(Modifier.fillMaxSize().background(AppBackground)) {
+    AnimatedContent(
+        targetState = current,
+        transitionSpec = {
+            if (targetState.first >= initialState.first) {
+                (slideInHorizontally(tween(280)) { w -> w / 3 } + fadeIn(tween(280))) togetherWith
+                    fadeOut(tween(180))
+            } else {
+                fadeIn(tween(280)) togetherWith
+                    (slideOutHorizontally(tween(280)) { w -> w / 3 } + fadeOut(tween(220)))
+            }
+        },
+        label = "screens"
+    ) { (_, screen) ->
         when (screen) {
             Screen.Home -> HomeScreen(
                 model = model,
@@ -176,6 +200,7 @@ fun App(model: AppModel) {
                 }
             )
         }
+    }
     }
 }
 

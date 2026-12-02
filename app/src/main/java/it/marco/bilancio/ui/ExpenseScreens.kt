@@ -44,7 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -63,6 +66,7 @@ fun ExpenseEditScreen(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val categories = remember(model.version) { model.db.categories() }
     val existing = remember(expenseId) { expenseId?.let { model.db.expense(it) } }
 
@@ -81,7 +85,7 @@ fun ExpenseEditScreen(
     var confirmDelete by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = { AppBar(if (existing != null) "Modifica spesa" else "Nuova spesa", onBack = onClose) }
     ) { pad ->
         Column(
@@ -118,6 +122,10 @@ fun ExpenseEditScreen(
 
             Box {
                 OutlinedButton(onClick = { menuOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                    categories.firstOrNull { it.id == categoryId }?.let {
+                        CategoryIcon(CategoryStyles.of(it.icon), size = 26.dp)
+                        Spacer(Modifier.width(10.dp))
+                    }
                     Text(
                         categories.firstOrNull { it.id == categoryId }?.name ?: "Scegli la categoria",
                         modifier = Modifier.weight(1f)
@@ -128,6 +136,7 @@ fun ExpenseEditScreen(
                     categories.forEach { c ->
                         DropdownMenuItem(
                             text = { Text(c.name) },
+                            leadingIcon = { CategoryIcon(CategoryStyles.of(c.icon), size = 28.dp) },
                             onClick = { categoryId = c.id; menuOpen = false; error = null }
                         )
                     }
@@ -161,6 +170,7 @@ fun ExpenseEditScreen(
                         cid == null -> error = "Scegli una categoria"
                         else -> {
                             model.db.saveExpense(Expense(existing?.id ?: 0L, cents, cid, date, description.trim()))
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             model.changed()
                             onClose()
                         }
@@ -218,7 +228,7 @@ fun CategoryDetailScreen(
     val total = list.sumOf { it.amountCents }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = { AppBar(category?.name ?: "Categoria", onBack = onBack) },
         floatingActionButton = {
             FloatingActionButton(
@@ -236,7 +246,8 @@ fun CategoryDetailScreen(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = glassColors(),
+                    border = GlassBorder
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         if (budget != null) {
@@ -267,7 +278,8 @@ fun CategoryDetailScreen(
             items(list, key = { it.id }) { e ->
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { onEdit(e.id) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = glassColors(),
+                    border = GlassBorder
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),

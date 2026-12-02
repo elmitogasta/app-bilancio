@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
 
-data class Category(val id: Long, val name: String, val fixed: Boolean, val sort: Int)
+data class Category(val id: Long, val name: String, val fixed: Boolean, val sort: Int, val icon: String = "")
 
 data class Expense(
     val id: Long,
@@ -19,31 +19,33 @@ data class Expense(
 
 data class Budget(val id: Long, val amountCents: Long, val start: LocalDate, val end: LocalDate)
 
-/** Categorie iniziali: nome e "spesa fissa" (esclusa dal neon). */
-val DEFAULT_CATEGORIES: List<Pair<String, Boolean>> = listOf(
-    "Alimentari e casa" to false,
-    "Carburante" to false,
-    "Utenze" to true,
-    "Manutenzione auto" to false,
-    "Spese personali" to false,
-    "Spese extra figli" to false,
-    "Salute e farmacia" to false,
-    "Animali" to false,
-    "Abbigliamento e calzature" to false,
-    "Abbonamenti" to true,
-    "Assicurazioni e tasse" to true,
-    "Casa – manutenzione" to false,
-    "Trasporti" to false,
-    "Regali e ricorrenze" to false,
-    "Altro" to false
+data class DefaultCategory(val name: String, val fixed: Boolean, val icon: String)
+
+/** Categorie iniziali: nome, "spesa fissa" (esclusa dal neon) e icona. */
+val DEFAULT_CATEGORIES: List<DefaultCategory> = listOf(
+    DefaultCategory("Alimentari e casa", false, "cart"),
+    DefaultCategory("Carburante", false, "fuel"),
+    DefaultCategory("Utenze", true, "bulb"),
+    DefaultCategory("Manutenzione auto", false, "car"),
+    DefaultCategory("Spese personali", false, "person"),
+    DefaultCategory("Spese extra figli", false, "child"),
+    DefaultCategory("Salute e farmacia", false, "pharmacy"),
+    DefaultCategory("Animali", false, "pets"),
+    DefaultCategory("Abbigliamento e calzature", false, "clothes"),
+    DefaultCategory("Abbonamenti", true, "subscriptions"),
+    DefaultCategory("Assicurazioni e tasse", true, "shield"),
+    DefaultCategory("Casa – manutenzione", false, "tools"),
+    DefaultCategory("Trasporti", false, "bus"),
+    DefaultCategory("Regali e ricorrenze", false, "gift"),
+    DefaultCategory("Altro", false, "more")
 )
 
-class Db(context: Context) : SQLiteOpenHelper(context, "bilancio.db", null, 1) {
+class Db(context: Context) : SQLiteOpenHelper(context, "bilancio.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, " +
-                "fixed INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0)"
+                "fixed INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0, icon TEXT NOT NULL DEFAULT '')"
         )
         db.execSQL(
             "CREATE TABLE expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, amount INTEGER NOT NULL, " +
@@ -54,29 +56,38 @@ class Db(context: Context) : SQLiteOpenHelper(context, "bilancio.db", null, 1) {
             "CREATE TABLE budgets (id INTEGER PRIMARY KEY AUTOINCREMENT, amount INTEGER NOT NULL, " +
                 "start_date TEXT NOT NULL, end_date TEXT NOT NULL)"
         )
-        DEFAULT_CATEGORIES.forEachIndexed { i, (name, fixed) ->
+        DEFAULT_CATEGORIES.forEachIndexed { i, d ->
             val v = ContentValues()
-            v.put("name", name)
-            v.put("fixed", if (fixed) 1 else 0)
+            v.put("name", d.name)
+            v.put("fixed", if (d.fixed) 1 else 0)
             v.put("sort", i)
+            v.put("icon", d.icon)
             db.insert("categories", null, v)
         }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Nessun aggiornamento di schema per ora
+        if (oldVersion < 2) {
+            // Versione 2: icona per ogni categoria
+            db.execSQL("ALTER TABLE categories ADD COLUMN icon TEXT NOT NULL DEFAULT ''")
+            for (d in DEFAULT_CATEGORIES) {
+                val v = ContentValues()
+                v.put("icon", d.icon)
+                db.update("categories", v, "name = ?", arrayOf(d.name))
+            }
+        }
     }
 
     // ---------- Categorie ----------
 
     fun categories(): List<Category> =
-        readableDatabase.rawQuery("SELECT id, name, fixed, sort FROM categories ORDER BY sort, id", null).use { c ->
+        readableDatabase.rawQuery("SELECT id, name, fixed, sort, icon FROM categories ORDER BY sort, id", null).use { c ->
             val list = ArrayList<Category>()
-            while (c.moveToNext()) list.add(Category(c.getLong(0), c.getString(1), c.getInt(2) == 1, c.getInt(3)))
+            while (c.moveToNext()) list.add(Category(c.getLong(0), c.getString(1), c.getInt(2) == 1, c.getInt(3), c.getString(4) ?: ""))
             list
         }
 
-    fun addCategory(name: String, fixed: Boolean) {
+    fun addCategory(name: String, fixed: Boolean, icon: String) {
         val next = readableDatabase.rawQuery("SELECT COALESCE(MAX(sort), -1) + 1 FROM categories", null).use { c ->
             if (c.moveToFirst()) c.getInt(0) else 0
         }
@@ -84,13 +95,15 @@ class Db(context: Context) : SQLiteOpenHelper(context, "bilancio.db", null, 1) {
         v.put("name", name)
         v.put("fixed", if (fixed) 1 else 0)
         v.put("sort", next)
+        v.put("icon", icon)
         writableDatabase.insert("categories", null, v)
     }
 
-    fun updateCategory(id: Long, name: String, fixed: Boolean) {
+    fun updateCategory(id: Long, name: String, fixed: Boolean, icon: String) {
         val v = ContentValues()
         v.put("name", name)
         v.put("fixed", if (fixed) 1 else 0)
+        v.put("icon", icon)
         writableDatabase.update("categories", v, "id = ?", arrayOf(id.toString()))
     }
 
