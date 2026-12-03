@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -127,12 +129,20 @@ fun DonutChart(slices: List<Pair<Color, Long>>, total: Long, modifier: Modifier 
 
 /** Barre degli ultimi giorni, colorate con il neon di ciascun giorno. */
 @Composable
-fun WeekBars(days: List<DayBar>, modifier: Modifier = Modifier) {
+fun WeekBars(days: List<DayBar>, modifier: Modifier = Modifier, onDayClick: ((java.time.LocalDate) -> Unit)? = null) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) { progress.animateTo(1f, tween(900)) }
     val max = (days.maxOfOrNull { it.variable } ?: 0L).coerceAtLeast(1L)
     Column(modifier) {
-        Canvas(Modifier.fillMaxWidth().height(84.dp)) {
+        val tapModifier = if (onDayClick != null && days.isNotEmpty()) {
+            Modifier.pointerInput(days) {
+                detectTapGestures { pos ->
+                    val idx = (pos.x / size.width * days.size).toInt().coerceIn(0, days.size - 1)
+                    onDayClick(days[idx].date)
+                }
+            }
+        } else Modifier
+        Canvas(Modifier.fillMaxWidth().height(84.dp).then(tapModifier)) {
             val n = days.size
             if (n == 0) return@Canvas
             val gap = 6.dp.toPx()

@@ -34,7 +34,15 @@ data class Summary(
 )
 
 /** Spesa variabile di un giorno e colore del neon di quel giorno. */
-data class DayBar(val date: LocalDate, val variable: Long, val neon: Neon)
+data class DayBar(
+    val date: LocalDate,
+    val variable: Long,
+    val neon: Neon,
+    /** Quota di quel giorno calcolata a inizio giornata (0 se fuori periodo). */
+    val quota: Long = 0L,
+    /** Spese fisse di quel giorno. */
+    val fixed: Long = 0L
+)
 
 object BudgetCalc {
 
@@ -94,24 +102,30 @@ object BudgetCalc {
     }
 
     /** Gli ultimi [n] giorni fino a oggi, con la spesa variabile e il colore del neon di ciascun giorno. */
-    fun lastDays(budget: Budget?, expenses: List<Expense>, categories: List<Category>, today: LocalDate, n: Int = 7): List<DayBar> {
+    fun lastDays(budget: Budget?, expenses: List<Expense>, categories: List<Category>, today: LocalDate, n: Int = 7): List<DayBar> =
+        days(budget, expenses, categories, today.minusDays((n - 1).toLong()), today)
+
+    /** Un DayBar per ogni giorno da [from] a [to] (ordine crescente). */
+    fun days(budget: Budget?, expenses: List<Expense>, categories: List<Category>, from: LocalDate, to: LocalDate): List<DayBar> {
         val fixedIds = categories.filter { it.fixed }.map { it.id }.toSet()
+        val byDay = expenses.groupBy { it.date }
         val result = ArrayList<DayBar>()
-        for (i in (n - 1) downTo 0) {
-            val d = today.minusDays(i.toLong())
-            val ofDay = expenses.filter { it.date == d }
+        var d = from
+        while (!d.isAfter(to)) {
+            val ofDay = byDay[d] ?: emptyList()
             val variable = ofDay.filter { it.categoryId !in fixedIds }.sumOf { it.amountCents }
-            val neon = if (budget == null || d.isBefore(budget.start) || d.isAfter(budget.end)) {
-                Neon.OFF
+            val fixed = ofDay.filter { it.categoryId in fixedIds }.sumOf { it.amountCents }
+            if (budget == null || d.isBefore(budget.start) || d.isAfter(budget.end)) {
+                result.add(DayBar(d, variable, Neon.OFF, 0L, fixed))
             } else {
-                val fixed = ofDay.filter { it.categoryId in fixedIds }.sumOf { it.amountCents }
                 val spentBefore = expenses
                     .filter { !it.date.isBefore(budget.start) && it.date.isBefore(d) }
                     .sumOf { it.amountCents }
-                val days = ChronoUnit.DAYS.between(d, budget.end) + 1
-                neonFor((budget.amountCents - spentBefore - fixed) / days, variable)
+                val daysLeft = ChronoUnit.DAYS.between(d, budget.end) + 1
+                val quota = (budget.amountCents - spentBefore - fixed) / daysLeft
+                result.add(DayBar(d, variable, neonFor(quota, variable), quota, fixed))
             }
-            result.add(DayBar(d, variable, neon))
+            d = d.plusDays(1)
         }
         return result
     }

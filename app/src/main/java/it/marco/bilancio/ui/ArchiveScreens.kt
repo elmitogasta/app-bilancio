@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Card
@@ -85,7 +86,8 @@ fun ArchiveDetailScreen(
     onBack: () -> Unit,
     onCategory: (categoryId: Long, budgetId: Long) -> Unit,
     onExportPdf: (budgetId: Long) -> Unit,
-    onExportXlsx: (budgetId: Long) -> Unit
+    onExportXlsx: (budgetId: Long) -> Unit,
+    onDaily: (budgetId: Long) -> Unit
 ) {
     val v = model.version
     val budget = remember(v) { model.db.budget(budgetId) }
@@ -133,6 +135,13 @@ fun ArchiveDetailScreen(
                         Spacer(Modifier.width(6.dp))
                         Text("Esporta Excel")
                     }
+                }
+            }
+            item {
+                OutlinedButton(onClick = { onDaily(budget.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.CalendarMonth, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Giorno per giorno")
                 }
             }
             item {

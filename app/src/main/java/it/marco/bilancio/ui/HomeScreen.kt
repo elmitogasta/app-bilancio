@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Button
@@ -58,7 +59,8 @@ fun HomeScreen(
     onCategory: (categoryId: Long, budgetId: Long) -> Unit,
     onBudget: () -> Unit,
     onCategories: () -> Unit,
-    onArchive: () -> Unit
+    onArchive: () -> Unit,
+    onDaily: (budgetId: Long, focus: LocalDate?) -> Unit
 ) {
     val v = model.version
     val today = LocalDate.now()
@@ -76,6 +78,11 @@ fun HomeScreen(
         containerColor = Color.Transparent,
         topBar = {
             AppBar("Bilancio") {
+                if (budget != null) {
+                    IconButton(onClick = { onDaily(budget.id, null) }) {
+                        Icon(Icons.Filled.CalendarMonth, contentDescription = "Giorno per giorno")
+                    }
+                }
                 IconButton(onClick = onBudget) { Icon(Icons.Filled.AccountBalanceWallet, contentDescription = "Budget") }
                 IconButton(onClick = onCategories) { Icon(Icons.Filled.Category, contentDescription = "Categorie") }
                 IconButton(onClick = onArchive) { Icon(Icons.Filled.Archive, contentDescription = "Archivio") }
@@ -105,7 +112,7 @@ fun HomeScreen(
         ) {
             item { StatusCard(s, onBudget) }
             if (budget != null) {
-                item { ChartsRow(s, categories, week) }
+                item { ChartsRow(s, categories, week) { d -> onDaily(budget.id, d) } }
             }
             item {
                 Text(
@@ -218,7 +225,7 @@ private fun StatusCard(s: Summary, onBudget: () -> Unit) {
 }
 
 @Composable
-private fun ChartsRow(s: Summary, categories: List<Category>, week: List<DayBar>) {
+private fun ChartsRow(s: Summary, categories: List<Category>, week: List<DayBar>, onDayClick: (LocalDate) -> Unit) {
     val slices = categories.map { c -> CategoryStyles.of(c.icon).color to (s.perCategory[c.id] ?: 0L) }
     Row(
         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
@@ -249,12 +256,12 @@ private fun ChartsRow(s: Summary, categories: List<Category>, week: List<DayBar>
         ) {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Text(
-                    "Ultimi 7 giorni",
+                    "Ultimi 7 giorni · tocca un giorno",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(8.dp))
-                WeekBars(week)
+                WeekBars(week, onDayClick = onDayClick)
             }
         }
     }

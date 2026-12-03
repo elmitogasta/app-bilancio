@@ -46,6 +46,7 @@ import it.marco.bilancio.ui.BilancioTheme
 import it.marco.bilancio.ui.BudgetScreen
 import it.marco.bilancio.ui.CategoriesScreen
 import it.marco.bilancio.ui.CategoryDetailScreen
+import it.marco.bilancio.ui.DailyScreen
 import it.marco.bilancio.ui.ExpenseEditScreen
 import it.marco.bilancio.ui.HomeScreen
 import java.time.LocalDate
@@ -76,6 +77,7 @@ sealed interface Screen {
     data object Categories : Screen
     data object Archive : Screen
     data class ArchiveDetail(val budgetId: Long) : Screen
+    data class Daily(val budgetId: Long, val focus: LocalDate? = null) : Screen
 }
 
 @Composable
@@ -155,7 +157,8 @@ fun App(model: AppModel) {
                 onCategory = { catId, budgetId -> push(Screen.CategoryDetail(catId, budgetId)) },
                 onBudget = { push(Screen.BudgetEdit) },
                 onCategories = { push(Screen.Categories) },
-                onArchive = { push(Screen.Archive) }
+                onArchive = { push(Screen.Archive) },
+                onDaily = { budgetId, focus -> push(Screen.Daily(budgetId, focus)) }
             )
 
             is Screen.EditExpense -> ExpenseEditScreen(
@@ -197,7 +200,16 @@ fun App(model: AppModel) {
                 onExportXlsx = { id ->
                     exportBudgetId = id
                     xlsxLauncher.launch(fileName(id, "xlsx"))
-                }
+                },
+                onDaily = { id -> push(Screen.Daily(id)) }
+            )
+
+            is Screen.Daily -> DailyScreen(
+                model = model,
+                budgetId = screen.budgetId,
+                focusDate = screen.focus,
+                onBack = { pop() },
+                onEdit = { id -> push(Screen.EditExpense(expenseId = id)) }
             )
         }
     }
